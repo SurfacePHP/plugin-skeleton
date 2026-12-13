@@ -1,0 +1,31 @@
+<p align="center">
+  <a href="https://github.com/SurfacePHP/surface"><img src="docs/banner.svg" alt="SurfacePHP @TITLE@" width="100%"></a>
+</p>
+
+<p align="center"><strong>@DESCRIPTION@</strong></p>
+
+<p align="center">
+  <a href="#installation">Installation</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="src/@CLASS@.php">PHP API</a> ·
+  <a href="https://github.com/SurfacePHP/surface/blob/main/docs/plugins.md">Plugin guide</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
+
+## Installation
+
+```sh
+composer require surfacephp/@SLUG@
+```
+
+@SETUP@
+
+## Usage
+
+@INTRO@
+
+```php
+use Surface\@CLASS@\@CLASS@;
+
+@EXAMPLE@
+```

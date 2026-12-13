@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Create and maintain SurfacePHP packages from a single checkout."""
 import argparse
+from html import escape
 import json
 from pathlib import Path
 import re
@@ -20,6 +21,19 @@ def names(slug):
     if not SLUG.fullmatch(slug) or len(slug) > 64:
         raise ValueError(f"Invalid package name: {slug}")
     return slug.replace("-", "_"), "".join(word.capitalize() for word in slug.split("-"))
+
+
+def write_readme(dest, title, description, cls, setup, intro, example):
+    (dest / "docs").mkdir(exist_ok=True)
+    banner = (HERE / "templates/banner.svg.tpl").read_text()
+    size = min(90, 1260 // len(title))
+    (dest / "docs/banner.svg").write_text(
+        banner.replace("@TITLE@", escape(title)).replace("@SIZE@", str(size))
+    )
+    text = (HERE / "templates/README.md.tpl").read_text()
+    fields = dict(TITLE=escape(title), DESCRIPTION=escape(description), CLASS=cls,
+                  SLUG=dest.name, SETUP=setup, INTRO=intro, EXAMPLE=example)
+    (dest / "README.md").write_text(re.sub(r"@([A-Z]+)@", lambda m: fields[m[1]], text))
 
 
 def create(args):
@@ -52,7 +66,12 @@ def create(args):
     (dest / "composer.json").write_text(json.dumps(manifest, indent=4) + "\n")
     (dest / ".gitignore").write_text("\n".join(IGNORE) + "\n")
     shutil.copyfile(HERE / "LICENSE", dest / "LICENSE")
-    (dest / "README.md").write_text(f"# {manifest['name']}\n\n{manifest['description']}\n")
+    write_readme(
+        dest, slug.replace("-", " ").title(), manifest["description"], cls,
+        f"Rebuild your app with the `{args.feature}` feature." if args.feature else "Rebuild your Android app.",
+        "In your component tree:" if args.feature else "From a button handler:",
+        f"$view = {cls}::view('example');" if args.feature else f"$request = {cls}::ping();",
+    )
     files = {kind + ".php.tpl": dest / "src" / (cls + ".php")}
     if args.android:
         (dest / "android").mkdir()
