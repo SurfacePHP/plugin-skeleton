@@ -12,6 +12,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 SLUG = re.compile(r"[a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*")
 FEATURE = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+REQUIREMENTS = {"php": "^8.4", "surfacephp/surface": ">=0.1.0 <2.0"}
+IGNORE = ("/vendor/", "/target/", "/.phpunit.cache/")
 
 
 def names(slug):
@@ -40,7 +42,7 @@ def create(args):
         "description": args.description or f"{cls} for SurfacePHP",
         "type": "library",
         "license": "MIT",
-        "require": {"php": "^8.4", "surfacephp/surface": ">=0.1.0 <2.0"},
+        "require": REQUIREMENTS,
         "autoload": {"psr-4": {namespace + "\\": "src/"}},
         "extra": {"surfacephp": metadata},
     }
@@ -48,7 +50,7 @@ def create(args):
     dest.mkdir(parents=True, exist_ok=False)
     (dest / "src").mkdir()
     (dest / "composer.json").write_text(json.dumps(manifest, indent=4) + "\n")
-    (dest / ".gitignore").write_text("/vendor/\n/target/\n/.phpunit.cache/\n")
+    (dest / ".gitignore").write_text("\n".join(IGNORE) + "\n")
     shutil.copyfile(HERE / "LICENSE", dest / "LICENSE")
     (dest / "README.md").write_text(f"# {manifest['name']}\n\n{manifest['description']}\n")
     files = {kind + ".php.tpl": dest / "src" / (cls + ".php")}
@@ -61,6 +63,23 @@ def create(args):
     print(dest)
 
 
+def adoption_changes(path, manifest):
+    """Only fill missing defaults. Preserve bounded requirements and custom rules."""
+    ignore = path / ".gitignore"
+    if ignore.is_symlink():
+        raise ValueError(f"Refusing symlink: {ignore}")
+    current = ignore.read_text() if ignore.exists() else ""
+    missing = [rule for rule in IGNORE if rule not in current.splitlines()]
+    if missing:
+        prefix = current + ("\n" if current and not current.endswith("\n") else "")
+        yield ignore, prefix + "\n".join(missing) + "\n"
+    requirements = manifest["require"]
+    updated = {key: value for key, value in REQUIREMENTS.items() if requirements.get(key) in (None, "*")}
+    if updated:
+        normalized = {**manifest, "require": {**requirements, **updated}}
+        yield path / "composer.json", json.dumps(normalized, indent=4, ensure_ascii=False) + "\n"
+
+
 def check(path, manifest):
     plugin, cls = names(path.name)
     if manifest["name"] != "surfacephp/" + path.name or manifest["license"] != "MIT":
@@ -71,8 +90,8 @@ def check(path, manifest):
         raise ValueError("Unexpected PSR-4 namespace")
     if not (path / "src" / (cls + ".php")).is_file():
         raise ValueError(f"Missing src/{cls}.php")
-    if not manifest["require"].get("surfacephp/surface"):
-        raise ValueError("Missing SDK dependency")
+    if manifest.get("type") != "library" or not isinstance(manifest.get("require"), dict):
+        raise ValueError("Expected a Composer library with a require object")
     metadata = manifest["extra"]["surfacephp"]
     features = metadata.get("features", [])
     if not isinstance(features, list) or any(not isinstance(f, str) or not FEATURE.fullmatch(f) for f in features):
@@ -104,6 +123,9 @@ def main():
     mode.add_argument("--android", action="store_true")
     mode.add_argument("--feature")
     commands.add_parser("check").add_argument("packages", nargs="*", type=Path)
+    adopt = commands.add_parser("adopt", help="Apply shared defaults without replacing implementations")
+    adopt.add_argument("packages", nargs="+", type=Path)
+    adopt.add_argument("--write", action="store_true")
     sync = commands.add_parser("sync")
     sync.add_argument("packages", nargs="+", type=Path)
     sync.add_argument("--sdk", required=True, help="Composer version constraint")
@@ -116,6 +138,7 @@ def main():
         args.packages = sorted(path for path in Path("plugins").iterdir() if path.is_dir())
         if not args.packages:
             raise ValueError("No plugins found")
+    changes = {}
     for path in args.packages:
         file = path / "composer.json"
         if path.is_symlink() or file.is_symlink():
@@ -123,6 +146,11 @@ def main():
         manifest = json.loads(file.read_text())
         try:
             check(path, manifest)
+            pending = dict(adoption_changes(path, manifest))
+            if args.command == "adopt":
+                changes.update(pending)
+            elif pending:
+                raise ValueError("Missing skeleton defaults; run adopt first")
         except (KeyError, ValueError, TypeError, AttributeError, subprocess.CalledProcessError) as error:
             raise ValueError(f"{path}: {error}") from error
         if args.command == "sync":
@@ -133,7 +161,13 @@ def main():
             if args.write:
                 subprocess.run(["composer", "require", "--no-update", "--no-plugins", "--no-scripts",
                                 "--no-interaction", "surfacephp/surface:" + args.sdk], cwd=path, check=True)
-    if args.command == "check":
+    if args.command == "adopt":
+        for file, content in changes.items():
+            print(file)
+            if args.write:
+                file.write_text(content)
+        print(f"{len(changes)} files {'updated' if args.write else 'would change'}")
+    elif args.command == "check":
         print(f"{len(args.packages)} packages passed")
 
 
