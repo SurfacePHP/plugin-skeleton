@@ -31,6 +31,10 @@ an app before committing its repository and adding it as a submodule.
 
 ## Maintenance
 
+For a pure PHP package, set `extra.surfacephp` to `{"phpOnly": true}`.
+Keep the same PSR-4 layout and entry class as a native plugin. This mode
+does not register a native library or select runtime features.
+
 ```sh
 composer plugin:adopt -- plugins/*
 composer plugin:sync -- plugins/* --sdk '^1.0'

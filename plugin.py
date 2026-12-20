@@ -101,6 +101,10 @@ def adoption_changes(path, manifest):
 
 def check(path, manifest):
     plugin, cls = names(path.name)
+    for prefix in manifest["autoload"]["psr-4"]:
+        if prefix.lower() == f"Surface\\{cls}\\".lower():
+            cls = prefix.split("\\")[1]
+            break
     if manifest["name"] != "surfacephp/" + path.name or manifest["license"] != "MIT":
         raise ValueError("Unexpected package name or license")
     if not (path / "LICENSE").is_file() or not (path / "README.md").is_file():
@@ -115,7 +119,10 @@ def check(path, manifest):
     features = metadata.get("features", [])
     if not isinstance(features, list) or any(not isinstance(f, str) or not FEATURE.fullmatch(f) for f in features):
         raise ValueError("Invalid runtime features")
-    if "plugin" in metadata:
+    if "phpOnly" in metadata:
+        if len(metadata) != 1 or metadata["phpOnly"] is not True:
+            raise ValueError("PHP-only packages cannot declare native bindings")
+    elif "plugin" in metadata:
         if metadata["plugin"] != plugin:
             raise ValueError("Native plugin ID does not match package")
     elif not features or "android" in metadata:
