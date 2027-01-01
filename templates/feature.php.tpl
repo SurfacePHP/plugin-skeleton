@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Surface\@CLASS@;
+namespace @NAMESPACE@\@CLASS@;
 
 use Surface\Nsh;
 

@@ -1,4 +1,4 @@
-package dev.surfacephp.plugins.@PLUGIN@;
+package dev.@JAVA_VENDOR@.plugins.@PLUGIN@;
 
 import android.app.Activity;
 import dev.surfacephp.app.SurfacePlugin;

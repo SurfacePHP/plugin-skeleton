@@ -16,7 +16,7 @@
 ## Installation
 
 ```sh
-composer require surfacephp/@SLUG@
+composer require @VENDOR@/@SLUG@
 ```
 
 @SETUP@
@@ -26,7 +26,7 @@ composer require surfacephp/@SLUG@
 @INTRO@
 
 ```php
-use Surface\@CLASS@\@CLASS@;
+use @NAMESPACE@\@CLASS@\@CLASS@;
 
 @EXAMPLE@
 ```
